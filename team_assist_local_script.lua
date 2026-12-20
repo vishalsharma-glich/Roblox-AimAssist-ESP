@@ -1,6 +1,6 @@
-
 -- TEAM ASSIST PRO
--- Roblox Executor Script.
+-- Standalone Roblox Studio LocalScript
+-- Uses Teams, Humanoid and HumanoidRootPart
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -9,18 +9,14 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- SETTINGS
-local AIM_FOV = 260
+local AIM_RANGE = 250
 local SMOOTHNESS = 8
-local ESP_UPDATE_RATE = 0.15
 
-local aimAssistEnabled = false
-local aimLockEnabled = false
+local aimEnabled = false
+local lockEnabled = false
 local espEnabled = false
-local lockedTarget = nil
-
-local espObjects = {}
-local lastESPUpdate = 0
+local currentTarget = nil
+local minimized = false
 
 -- GUI
 local gui = Instance.new("ScreenGui")
@@ -29,63 +25,45 @@ gui.ResetOnSpawn = false
 gui.Parent = PlayerGui
 
 local main = Instance.new("Frame")
-main.Name = "Main"
-main.Size = UDim2.fromOffset(270, 300)
-main.Position = UDim2.new(0.5, -135, 0.5, -150)
-main.BackgroundColor3 = Color3.fromRGB(20, 23, 32)
+main.Size = UDim2.fromOffset(265, 270)
+main.Position = UDim2.new(0.5, -132, 0.5, -135)
+main.BackgroundColor3 = Color3.fromRGB(20, 24, 35)
 main.BorderSizePixel = 0
 main.Parent = gui
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 12)
-corner.Parent = main
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(65, 115, 220)
-stroke.Thickness = 1.5
-stroke.Parent = main
+local outline = Instance.new("UIStroke", main)
+outline.Color = Color3.fromRGB(65, 135, 255)
+outline.Thickness = 1.5
 
-local top = Instance.new("Frame")
-top.Size = UDim2.new(1, 0, 0, 43)
-top.BackgroundColor3 = Color3.fromRGB(30, 38, 57)
-top.BorderSizePixel = 0
-top.Parent = main
+local header = Instance.new("TextButton")
+header.Size = UDim2.new(1, 0, 0, 42)
+header.BackgroundColor3 = Color3.fromRGB(31, 42, 65)
+header.Text = "TEAM ASSIST PRO     −"
+header.TextColor3 = Color3.fromRGB(130, 185, 255)
+header.TextSize = 15
+header.Font = Enum.Font.GothamBold
+header.Parent = main
 
-local topCorner = Instance.new("UICorner")
-topCorner.CornerRadius = UDim.new(0, 12)
-topCorner.Parent = top
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -55, 1, 0)
-title.Position = UDim2.fromOffset(13, 0)
-title.BackgroundTransparency = 1
-title.Text = "TEAM ASSIST PRO"
-title.TextColor3 = Color3.fromRGB(110, 170, 255)
-title.TextSize = 17
-title.Font = Enum.Font.GothamBold
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Parent = top
+local body = Instance.new("Frame")
+body.Position = UDim2.fromOffset(12, 52)
+body.Size = UDim2.new(1, -24, 1, -62)
+body.BackgroundTransparency = 1
+body.Parent = main
 
-local collapse = Instance.new("TextButton")
-collapse.Size = UDim2.fromOffset(35, 30)
-collapse.Position = UDim2.new(1, -42, 0, 6)
-collapse.BackgroundColor3 = Color3.fromRGB(48, 60, 85)
-collapse.Text = "-"
-collapse.TextColor3 = Color3.new(1, 1, 1)
-collapse.TextSize = 20
-collapse.Font = Enum.Font.GothamBold
-collapse.Parent = top
-
-local collapseCorner = Instance.new("UICorner")
-collapseCorner.CornerRadius = UDim.new(0, 7)
-collapseCorner.Parent = collapse
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 9)
+list.Parent = body
 
 -- DRAGGING
 local dragging = false
 local dragStart
 local startPosition
 
-top.InputBegan:Connect(function(input)
+header.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or input.UserInputType == Enum.UserInputType.Touch then
 		dragging = true
@@ -116,146 +94,97 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
--- CONTENT
-local content = Instance.new("Frame")
-content.Position = UDim2.fromOffset(12, 53)
-content.Size = UDim2.new(1, -24, 1, -63)
-content.BackgroundTransparency = 1
-content.Parent = main
+header.Activated:Connect(function()
+	minimized = not minimized
+	body.Visible = not minimized
+	main.Size = minimized
+		and UDim2.fromOffset(265, 42)
+		or UDim2.fromOffset(265, 270)
+	header.Text = minimized
+		and "TEAM ASSIST PRO     +"
+		or "TEAM ASSIST PRO     −"
+end)
 
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 9)
-layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Parent = content
-
-local function makeButton(label, order, callback)
+-- BUTTON CREATION
+local function createButton(text, callback)
 	local button = Instance.new("TextButton")
 	button.Size = UDim2.new(1, 0, 0, 38)
-	button.BackgroundColor3 = Color3.fromRGB(39, 47, 65)
-	button.BorderSizePixel = 0
-	button.Text = label
-	button.TextColor3 = Color3.fromRGB(235, 240, 255)
+	button.BackgroundColor3 = Color3.fromRGB(42, 53, 75)
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.Text = text .. ": OFF"
 	button.TextSize = 13
 	button.Font = Enum.Font.GothamSemibold
-	button.LayoutOrder = order
-	button.Parent = content
+	button.Parent = body
 
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 8)
-	c.Parent = button
+	Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
 
-	button.Activated:Connect(callback)
+	button.Activated:Connect(function()
+		local enabled = callback()
+		button.Text = text .. ": " .. (enabled and "ON" or "OFF")
+		button.BackgroundColor3 = enabled
+			and Color3.fromRGB(35, 115, 85)
+			or Color3.fromRGB(42, 53, 75)
+	end)
+
 	return button
 end
 
-local function updateButton(button, name, enabled)
-	button.Text = name .. ": " .. (enabled and "ON" or "OFF")
-	button.BackgroundColor3 = enabled
-		and Color3.fromRGB(35, 115, 85)
-		or Color3.fromRGB(39, 47, 65)
-end
-
-local aimButton
-local lockButton
-local espButton
-local smoothButton
-
-aimButton = makeButton("AIM ASSIST: OFF", 1, function()
-	aimAssistEnabled = not aimAssistEnabled
-	updateButton(aimButton, "AIM ASSIST", aimAssistEnabled)
+createButton("AIM ASSIST", function()
+	aimEnabled = not aimEnabled
+	return aimEnabled
 end)
 
-lockButton = makeButton("AIM LOCK: OFF", 2, function()
-	aimLockEnabled = not aimLockEnabled
-	lockedTarget = nil
-	updateButton(lockButton, "AIM LOCK", aimLockEnabled)
+createButton("AIM LOCK", function()
+	lockEnabled = not lockEnabled
+	currentTarget = nil
+	return lockEnabled
 end)
 
-espButton = makeButton("ENEMY ESP: OFF", 3, function()
+createButton("ENEMY ESP", function()
 	espEnabled = not espEnabled
-	updateButton(espButton, "ENEMY ESP", espEnabled)
+	return espEnabled
 end)
 
-smoothButton = makeButton("SMOOTHNESS: 8  (- / +)", 4, function()
-	SMOOTHNESS = SMOOTHNESS + 1
-	if SMOOTHNESS > 20 then
-		SMOOTHNESS = 2
-	end
-	smoothButton.Text = "SMOOTHNESS: " .. SMOOTHNESS .. "  (tap +)"
-end)
-
-local decrease = makeButton("SMOOTHNESS -", 5, function()
-	SMOOTHNESS = math.clamp(SMOOTHNESS - 1, 1, 20)
-	smoothButton.Text = "SMOOTHNESS: " .. SMOOTHNESS .. "  (tap +)"
-end)
-
-local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, 0, 0, 24)
-status.BackgroundTransparency = 1
-status.Text = "READY | ENEMY FILTER ON"
-status.TextColor3 = Color3.fromRGB(130, 175, 220)
-status.TextSize = 11
-status.Font = Enum.Font.Gotham
-status.LayoutOrder = 6
-status.Parent = content
-
-collapse.Activated:Connect(function()
-	content.Visible = not content.Visible
-	main.Size = content.Visible
-		and UDim2.fromOffset(270, 300)
-		or UDim2.fromOffset(270, 43)
-	collapse.Text = content.Visible and "-" or "+"
-end)
-
--- PLAYER FILTER
+-- TEAM FILTER
 local function isEnemy(player)
-	if player == LocalPlayer then
-		return false
-	end
-
-	if LocalPlayer.Team == nil then
-		return false
-	end
-
-	return player.Team ~= LocalPlayer.Team
+	return player ~= LocalPlayer
+		and LocalPlayer.Team ~= nil
+		and player.Team ~= LocalPlayer.Team
 end
 
-local function getCharacterParts(player)
+local function getParts(player)
 	local character = player.Character
-	if not character then return nil end
+	if not character then return end
 
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
 
-	if not humanoid or not root or humanoid.Health <= 0 then
-		return nil
+	if humanoid and root and humanoid.Health > 0 then
+		return character, humanoid, root
 	end
-
-	return character, humanoid, root
 end
 
 -- TARGET SELECTION
-local function getBestTarget()
+local function getTarget()
 	local camera = workspace.CurrentCamera
-	if not camera then return nil end
+	if not camera then return end
 
-	local bestPlayer = nil
-	local bestDistance = AIM_FOV
-	local screenCenter = camera.ViewportSize / 2
+	local center = camera.ViewportSize / 2
+	local bestDistance = AIM_RANGE
+	local bestPlayer
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		if isEnemy(player) then
-			local character, humanoid, root = getCharacterParts(player)
+			local character, humanoid, root = getParts(player)
 
-			if character and humanoid and root then
-				local aimPart = character:FindFirstChild("Head") or root
-				local screenPosition, visible =
-					camera:WorldToViewportPoint(aimPart.Position)
+			if character then
+				local head = character:FindFirstChild("Head") or root
+				local position, visible =
+					camera:WorldToViewportPoint(head.Position)
 
-				if visible and screenPosition.Z > 0 then
+				if visible and position.Z > 0 then
 					local distance = (
-						Vector2.new(screenPosition.X, screenPosition.Y)
-						- screenCenter
+						Vector2.new(position.X, position.Y) - center
 					).Magnitude
 
 					if distance < bestDistance then
@@ -270,57 +199,59 @@ local function getBestTarget()
 	return bestPlayer
 end
 
--- AIM UPDATE
-RunService.RenderStepped:Connect(function()
-	if not aimAssistEnabled and not aimLockEnabled then
-		return
-	end
+-- AIM TRACKING
+RunService:BindToRenderStep(
+	"TeamAssistAim",
+	Enum.RenderPriority.Camera.Value + 1,
+	function()
+		if not aimEnabled and not lockEnabled then return end
 
-	local camera = workspace.CurrentCamera
-	if not camera then return end
+		local camera = workspace.CurrentCamera
+		if not camera then return end
 
-	local target
+		local target
 
-	if aimLockEnabled and lockedTarget and isEnemy(lockedTarget) then
-		local character, humanoid, root = getCharacterParts(lockedTarget)
-		if character and humanoid and root then
-			target = lockedTarget
-		else
-			lockedTarget = nil
+		if lockEnabled and currentTarget and isEnemy(currentTarget) then
+			local character = getParts(currentTarget)
+			if character then
+				target = currentTarget
+			else
+				currentTarget = nil
+			end
 		end
-	end
 
-	if not target then
-		target = getBestTarget()
-
-		if aimLockEnabled then
-			lockedTarget = target
+		if not target then
+			target = getTarget()
+			if lockEnabled then
+				currentTarget = target
+			end
 		end
-	end
 
-	if target then
-		local character = target.Character
-		local aimPart = character and (
-			character:FindFirstChild("Head")
-			or character:FindFirstChild("HumanoidRootPart")
-		)
-
-		if aimPart then
-			local desired = CFrame.lookAt(
-				camera.CFrame.Position,
-				aimPart.Position
+		if target then
+			local character = target.Character
+			local head = character and (
+				character:FindFirstChild("Head")
+				or character:FindFirstChild("HumanoidRootPart")
 			)
 
-			local alpha = 1 / SMOOTHNESS
-			camera.CFrame = camera.CFrame:Lerp(desired, alpha)
-			status.Text = "TARGET: " .. target.Name
-		end
-	else
-		status.Text = "NO ENEMY IN RANGE"
-	end
-end)
+			if head then
+				local desired = CFrame.lookAt(
+					camera.CFrame.Position,
+					head.Position
+				)
 
--- ESP CLEANUP
+				camera.CFrame = camera.CFrame:Lerp(
+					desired,
+					1 / math.max(SMOOTHNESS, 1)
+				)
+			end
+		end
+	end
+)
+
+-- ESP
+local espObjects = {}
+
 local function removeESP(player)
 	local objects = espObjects[player]
 	if objects then
@@ -331,30 +262,25 @@ local function removeESP(player)
 	end
 end
 
--- ESP CREATION
 local function createESP(player)
 	removeESP(player)
 
-	if not espEnabled or not isEnemy(player) then
-		return
-	end
+	if not espEnabled or not isEnemy(player) then return end
 
-	local character, humanoid, root = getCharacterParts(player)
+	local character, humanoid, root = getParts(player)
 	if not character then return end
 
 	local highlight = Instance.new("Highlight")
-	highlight.Name = "TeamAssistHighlight"
 	highlight.Adornee = character
 	highlight.FillColor = Color3.fromRGB(255, 65, 75)
-	highlight.OutlineColor = Color3.fromRGB(255, 220, 220)
+	highlight.OutlineColor = Color3.new(1, 1, 1)
 	highlight.FillTransparency = 0.65
 	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	highlight.Parent = character
 
 	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "TeamAssistInfo"
 	billboard.Adornee = root
-	billboard.Size = UDim2.fromOffset(160, 42)
+	billboard.Size = UDim2.fromOffset(190, 40)
 	billboard.StudsOffset = Vector3.new(0, 3, 0)
 	billboard.AlwaysOnTop = true
 	billboard.Parent = PlayerGui
@@ -362,17 +288,22 @@ local function createESP(player)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.fromRGB(255, 255, 255)
-	label.TextStrokeTransparency = 0.25
-	label.TextSize = 12
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.GothamBold
+	label.TextSize = 12
 	label.Parent = billboard
 
-	espObjects[player] = {highlight, billboard, label}
+	espObjects[player] = {
+		highlight,
+		billboard,
+		label
+	}
 end
 
--- ESP REFRESH
-RunService.Heartbeat:Connect(function()
+local elapsed = 0
+
+RunService.Heartbeat:Connect(function(dt)
 	if not espEnabled then
 		for player in pairs(espObjects) do
 			removeESP(player)
@@ -380,14 +311,13 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 
-	if os.clock() - lastESPUpdate < ESP_UPDATE_RATE then
-		return
-	end
-	lastESPUpdate = os.clock()
+	elapsed += dt
+	if elapsed < 0.15 then return end
+	elapsed = 0
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		if isEnemy(player) then
-			local character, humanoid, root = getCharacterParts(player)
+			local character, humanoid, root = getParts(player)
 			local objects = espObjects[player]
 
 			if not character then
@@ -401,34 +331,34 @@ RunService.Heartbeat:Connect(function()
 				end
 
 				if objects then
-					local distance = math.floor(
-						(root.Position - (
-							LocalPlayer.Character
-							and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-							and LocalPlayer.Character.HumanoidRootPart.Position
-							or root.Position
-						)).Magnitude
-					)
+					local myCharacter = LocalPlayer.Character
+					local myRoot = myCharacter
+						and myCharacter:FindFirstChild("HumanoidRootPart")
+
+					local distance = myRoot
+						and (myRoot.Position - root.Position).Magnitude
+						or 0
 
 					objects[3].Text = string.format(
 						"%s | HP: %d | %dm",
 						player.Name,
 						math.floor(humanoid.Health),
-						distance
+						math.floor(distance)
 					)
 				end
-			else
-				removeESP(player)
 			end
+		else
+			removeESP(player)
 		end
 	end
 end)
 
--- PLAYER EVENTS
+-- PLAYER CLEANUP
 Players.PlayerRemoving:Connect(function(player)
 	removeESP(player)
-	if lockedTarget == player then
-		lockedTarget = nil
+
+	if currentTarget == player then
+		currentTarget = nil
 	end
 end)
 
@@ -452,4 +382,4 @@ for _, player in ipairs(Players:GetPlayers()) do
 	end
 end
 
-print("TEAM ASSIST PRO loaded!")
+print("TEAM ASSIST PRO loaded successfully!")
