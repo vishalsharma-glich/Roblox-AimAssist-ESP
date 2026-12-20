@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 
 local ADMIN_IDS = {
-    123456789
+    10824348437
 }
 
 if not table.find(ADMIN_IDS, player.UserId) then
