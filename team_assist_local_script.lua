@@ -1,41 +1,42 @@
--- TEAM ASSIST
--- For your own Roblox Studio game
--- Place inside StarterPlayer > StarterPlayerScripts
+-- TEAM ADMIN PANEL
+-- LocalScript inside StarterPlayerScripts
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
-
 local player = Players.LocalPlayer
 
-local settings = {
-    AimAssist = false,
-    EnemyESP = false,
-    AutoShoot = false
+local ADMIN_IDS = {
+    123456789
 }
 
+if not table.find(ADMIN_IDS, player.UserId) then
+    return
+end
+
 local gui = Instance.new("ScreenGui")
-gui.Name = "TeamAssist"
+gui.Name = "TeamAdminPanel"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(230, 200)
-frame.Position = UDim2.new(0, 30, 0.4, 0)
-frame.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
-frame.Parent = gui
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(320, 380)
+main.Position = UDim2.new(0.5, -160, 0.5, -190)
+main.BackgroundColor3 = Color3.fromRGB(20, 22, 32)
+main.Parent = gui
 
-Instance.new("UICorner", frame).CornerRadius =
+Instance.new("UICorner", main).CornerRadius =
     UDim.new(0, 12)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 42)
-title.BackgroundTransparency = 1
-title.Text = "TEAM ASSIST"
+title.Size = UDim2.new(1, 0, 0, 45)
+title.BackgroundColor3 = Color3.fromRGB(40, 45, 65)
+title.Text = "TEAM ADMIN PANEL"
 title.TextColor3 = Color3.new(1, 1, 1)
-title.TextSize = 20
 title.Font = Enum.Font.GothamBold
-title.Parent = frame
+title.TextSize = 18
+title.Parent = main
+
+Instance.new("UICorner", title).CornerRadius =
+    UDim.new(0, 12)
 
 -- Draggable panel
 local dragging = false
@@ -46,21 +47,20 @@ title.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = true
         dragStart = input.Position
-        startPosition = frame.Position
+        startPosition = main.Position
     end
 end)
 
-UIS.InputEnded:Connect(function(input)
+game:GetService("UserInputService").InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = false
     end
 end)
 
-UIS.InputChanged:Connect(function(input)
+game:GetService("UserInputService").InputChanged:Connect(function(input)
     if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
         local delta = input.Position - dragStart
-
-        frame.Position = UDim2.new(
+        main.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,
             startPosition.Y.Scale,
@@ -69,113 +69,65 @@ UIS.InputChanged:Connect(function(input)
     end
 end)
 
--- Toggle buttons
-local function createToggle(name, setting, y)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -20, 0, 38)
-    button.Position = UDim2.fromOffset(10, y)
-    button.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 14
-    button.Font = Enum.Font.GothamBold
-    button.Parent = frame
+local refresh = Instance.new("TextButton")
+refresh.Size = UDim2.new(1, -20, 0, 35)
+refresh.Position = UDim2.fromOffset(10, 55)
+refresh.Text = "REFRESH PLAYER LIST"
+refresh.BackgroundColor3 = Color3.fromRGB(65, 90, 160)
+refresh.TextColor3 = Color3.new(1, 1, 1)
+refresh.Font = Enum.Font.GothamBold
+refresh.Parent = main
 
-    Instance.new("UICorner", button).CornerRadius =
-        UDim.new(0, 8)
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1, -20, 0, 180)
+list.Position = UDim2.fromOffset(10, 100)
+list.BackgroundColor3 = Color3.fromRGB(30, 33, 45)
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 5
+list.Parent = main
 
-    local function update()
-        button.Text = name .. " : " ..
-            (settings[setting] and "ON" or "OFF")
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 5)
+layout.Parent = list
 
-        button.BackgroundColor3 = settings[setting]
-            and Color3.fromRGB(30, 150, 90)
-            or Color3.fromRGB(55, 55, 70)
-    end
-
-    button.MouseButton1Click:Connect(function()
-        settings[setting] = not settings[setting]
-        update()
-    end)
-
-    update()
-end
-
-createToggle("AIM ASSIST", "AimAssist", 50)
-createToggle("ENEMY ESP", "EnemyESP", 94)
-createToggle("AUTO SHOOT", "AutoShoot", 138)
-
--- Find nearest enemy
-local function getNearestEnemy()
-    local nearest = nil
-    local shortestDistance = math.huge
-
-    for _, target in ipairs(Players:GetPlayers()) do
-        if target ~= player and target.Team ~= player.Team then
-            local character = target.Character
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-
-            if root and humanoid and humanoid.Health > 0 then
-                local myRoot = player.Character
-                    and player.Character:FindFirstChild("HumanoidRootPart")
-
-                if myRoot then
-                    local distance = (root.Position - myRoot.Position).Magnitude
-
-                    if distance < shortestDistance then
-                        shortestDistance = distance
-                        nearest = target
-                    end
-                end
-            end
+local function updatePlayers()
+    for _, child in ipairs(list:GetChildren()) do
+        if child:IsA("TextLabel") then
+            child:Destroy()
         end
     end
 
-    return nearest
+    for _, target in ipairs(Players:GetPlayers()) do
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(1, -10, 0, 30)
+        label.BackgroundColor3 = Color3.fromRGB(48, 52, 68)
+        label.TextColor3 = Color3.new(1, 1, 1)
+        label.Text = target.Name
+        label.Font = Enum.Font.Gotham
+        label.TextSize = 14
+        label.Parent = list
+    end
+
+    list.CanvasSize = UDim2.fromOffset(
+        0, layout.AbsoluteContentSize.Y + 10
+    )
 end
 
--- Enemy ESP
-local highlights = {}
+refresh.MouseButton1Click:Connect(updatePlayers)
 
-RunService.RenderStepped:Connect(function()
-    for _, target in ipairs(Players:GetPlayers()) do
-        if target ~= player then
-            local character = target.Character
+local hide = Instance.new("TextButton")
+hide.Size = UDim2.new(1, -20, 0, 35)
+hide.Position = UDim2.fromOffset(10, 330)
+hide.Text = "CLOSE PANEL"
+hide.BackgroundColor3 = Color3.fromRGB(170, 55, 65)
+hide.TextColor3 = Color3.new(1, 1, 1)
+hide.Font = Enum.Font.GothamBold
+hide.Parent = main
 
-            if settings.EnemyESP
-            and target.Team ~= player.Team
-            and character then
-
-                if not highlights[target] then
-                    local highlight = Instance.new("Highlight")
-                    highlight.FillColor = Color3.fromRGB(255, 50, 50)
-                    highlight.OutlineColor = Color3.new(1, 1, 1)
-                    highlight.Parent = character
-                    highlights[target] = highlight
-                end
-            else
-                if highlights[target] then
-                    highlights[target]:Destroy()
-                    highlights[target] = nil
-                end
-            end
-        end
-    end
-
-    if settings.AimAssist or settings.AutoShoot then
-        local target = getNearestEnemy()
-
-        -- Target selection is ready.
-        -- Add your own server-validated weapon firing
-        -- implementation here.
-    end
+hide.MouseButton1Click:Connect(function()
+    gui.Enabled = false
 end)
 
-Players.PlayerRemoving:Connect(function(target)
-    if highlights[target] then
-        highlights[target]:Destroy()
-        highlights[target] = nil
-    end
-end)
+updatePlayers()
 
-print("TEAM ASSIST loaded successfully!")
+print("TEAM ADMIN PANEL loaded!")
