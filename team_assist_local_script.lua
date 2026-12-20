@@ -1,145 +1,66 @@
--- TEAM ASSIST - ROBLOX STUDIO
--- For your own Roblox experience.
--- Place in StarterPlayer > StarterPlayerScripts.
+-- TEAM ASSIST
+-- For your own Roblox Studio game
+-- Place inside StarterPlayer > StarterPlayerScripts
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
+local UIS = game:GetService("UserInputService")
 
-local LocalPlayer = Players.LocalPlayer
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local player = Players.LocalPlayer
 
-local AIM_ENABLED = false
-local ESP_ENABLED = false
-local AUTO_FIRE_ENABLED = false
-
-local AIM_SMOOTHNESS = 0.18
-local MAX_SCREEN_DISTANCE = 220
-
-local highlights = {}
-
-local oldGui = PlayerGui:FindFirstChild("TeamAssistUI")
-if oldGui then oldGui:Destroy() end
+local settings = {
+    AimAssist = false,
+    EnemyESP = false,
+    AutoShoot = false
+}
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "TeamAssistUI"
+gui.Name = "TeamAssist"
 gui.ResetOnSpawn = false
-gui.Parent = PlayerGui
+gui.Parent = player:WaitForChild("PlayerGui")
 
-local panel = Instance.new("Frame")
-panel.Size = UDim2.fromOffset(270, 215)
-panel.Position = UDim2.new(0, 24, 0.4, 0)
-panel.BackgroundColor3 = Color3.fromRGB(18, 24, 38)
-panel.BorderSizePixel = 0
-panel.Parent = gui
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(230, 200)
+frame.Position = UDim2.new(0, 30, 0.4, 0)
+frame.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
+frame.Parent = gui
 
-Instance.new("UICorner", panel).CornerRadius =
+Instance.new("UICorner", frame).CornerRadius =
     UDim.new(0, 12)
 
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(65, 120, 210)
-stroke.Thickness = 1.5
-stroke.Parent = panel
-
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -20, 0, 36)
-title.Position = UDim2.fromOffset(12, 7)
+title.Size = UDim2.new(1, 0, 0, 42)
 title.BackgroundTransparency = 1
 title.Text = "TEAM ASSIST"
-title.TextColor3 = Color3.fromRGB(235, 242, 255)
-title.TextSize = 18
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 20
 title.Font = Enum.Font.GothamBold
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Parent = panel
+title.Parent = frame
 
-local subtitle = Instance.new("TextLabel")
-subtitle.Size = UDim2.new(1, -24, 0, 20)
-subtitle.Position = UDim2.fromOffset(12, 39)
-subtitle.BackgroundTransparency = 1
-subtitle.Text = "AIM • ESP • AUTO FIRE"
-subtitle.TextColor3 = Color3.fromRGB(135, 157, 190)
-subtitle.TextSize = 10
-subtitle.Parent = panel
-
-local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, -24, 0, 18)
-status.Position = UDim2.fromOffset(12, 190)
-status.BackgroundTransparency = 1
-status.Text = "Target: none"
-status.TextColor3 = Color3.fromRGB(150, 180, 220)
-status.TextSize = 10
-status.Font = Enum.Font.Gotham
-status.TextXAlignment = Enum.TextXAlignment.Left
-status.Parent = panel
-
-local function makeToggle(label, y, callback)
-    local enabled = false
-
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -24, 0, 36)
-    button.Position = UDim2.fromOffset(12, y)
-    button.BackgroundColor3 = Color3.fromRGB(35, 46, 66)
-    button.TextColor3 = Color3.fromRGB(235, 242, 255)
-    button.TextSize = 13
-    button.Font = Enum.Font.GothamSemibold
-    button.Parent = panel
-
-    Instance.new("UICorner", button).CornerRadius =
-        UDim.new(0, 8)
-
-    local function refresh()
-        button.Text = label ..
-            (enabled and "  [ON]" or "  [OFF]")
-
-        button.BackgroundColor3 = enabled
-            and Color3.fromRGB(35, 105, 175)
-            or Color3.fromRGB(35, 46, 66)
-    end
-
-    button.Activated:Connect(function()
-        enabled = not enabled
-        refresh()
-        callback(enabled)
-    end)
-
-    refresh()
-end
-
-makeToggle("AIM ASSIST", 65, function(value)
-    AIM_ENABLED = value
-end)
-
-makeToggle("ENEMY ESP", 106, function(value)
-    ESP_ENABLED = value
-end)
-
-makeToggle("AUTO FIRE", 147, function(value)
-    AUTO_FIRE_ENABLED = value
-end)
-
--- Draggable UI
+-- Draggable panel
 local dragging = false
 local dragStart
 local startPosition
 
-panel.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = true
         dragStart = input.Position
-        startPosition = panel.Position
+        startPosition = frame.Position
     end
 end)
 
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
         local delta = input.Position - dragStart
 
-        panel.Position = UDim2.new(
+        frame.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,
             startPosition.Y.Scale,
@@ -148,156 +69,113 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
-    end
-end)
+-- Toggle buttons
+local function createToggle(name, setting, y)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -20, 0, 38)
+    button.Position = UDim2.fromOffset(10, y)
+    button.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 14
+    button.Font = Enum.Font.GothamBold
+    button.Parent = frame
 
-local function isEnemy(player)
-    return player ~= LocalPlayer
-        and LocalPlayer.Team ~= nil
-        and player.Team ~= nil
-        and player.Team ~= LocalPlayer.Team
+    Instance.new("UICorner", button).CornerRadius =
+        UDim.new(0, 8)
+
+    local function update()
+        button.Text = name .. " : " ..
+            (settings[setting] and "ON" or "OFF")
+
+        button.BackgroundColor3 = settings[setting]
+            and Color3.fromRGB(30, 150, 90)
+            or Color3.fromRGB(55, 55, 70)
+    end
+
+    button.MouseButton1Click:Connect(function()
+        settings[setting] = not settings[setting]
+        update()
+    end)
+
+    update()
 end
 
-local function getRoot(player)
-    local character = player.Character
-    if not character then return nil end
+createToggle("AIM ASSIST", "AimAssist", 50)
+createToggle("ENEMY ESP", "EnemyESP", 94)
+createToggle("AUTO SHOOT", "AutoShoot", 138)
 
-    local humanoid =
-        character:FindFirstChildOfClass("Humanoid")
+-- Find nearest enemy
+local function getNearestEnemy()
+    local nearest = nil
+    local shortestDistance = math.huge
 
-    local root =
-        character:FindFirstChild("HumanoidRootPart")
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= player and target.Team ~= player.Team then
+            local character = target.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
-    if not humanoid or humanoid.Health <= 0 or not root then
-        return nil
-    end
+            if root and humanoid and humanoid.Health > 0 then
+                local myRoot = player.Character
+                    and player.Character:FindFirstChild("HumanoidRootPart")
 
-    return root
-end
+                if myRoot then
+                    local distance = (root.Position - myRoot.Position).Magnitude
 
-local function updateESP()
-    for player, highlight in pairs(highlights) do
-        if not player.Parent or not isEnemy(player)
-            or not player.Character or not ESP_ENABLED then
-
-            highlight:Destroy()
-            highlights[player] = nil
-        end
-    end
-
-    if not ESP_ENABLED then return end
-
-    for _, player in ipairs(Players:GetPlayers()) do
-        if isEnemy(player) and player.Character then
-            if not highlights[player] then
-                local highlight = Instance.new("Highlight")
-
-                highlight.Adornee = player.Character
-                highlight.FillColor =
-                    Color3.fromRGB(35, 135, 255)
-
-                highlight.OutlineColor =
-                    Color3.fromRGB(220, 240, 255)
-
-                highlight.FillTransparency = 0.72
-                highlight.DepthMode =
-                    Enum.HighlightDepthMode.AlwaysOnTop
-
-                highlight.Parent = player.Character
-                highlights[player] = highlight
-            end
-        end
-    end
-end
-
-local function findTarget()
-    local camera = workspace.CurrentCamera
-    if not camera then return nil end
-
-    local center = camera.ViewportSize / 2
-    local bestPlayer
-    local bestDistance = MAX_SCREEN_DISTANCE
-
-    for _, player in ipairs(Players:GetPlayers()) do
-        if isEnemy(player) then
-            local root = getRoot(player)
-
-            if root then
-                local point, visible =
-                    camera:WorldToViewportPoint(root.Position)
-
-                if visible and point.Z > 0 then
-                    local distance = (
-                        Vector2.new(point.X, point.Y) - center
-                    ).Magnitude
-
-                    if distance < bestDistance then
-                        bestDistance = distance
-                        bestPlayer = player
+                    if distance < shortestDistance then
+                        shortestDistance = distance
+                        nearest = target
                     end
                 end
             end
         end
     end
 
-    return bestPlayer
+    return nearest
 end
 
-local espTimer = 0
+-- Enemy ESP
+local highlights = {}
 
-RunService.RenderStepped:Connect(function(deltaTime)
-    espTimer += deltaTime
+RunService.RenderStepped:Connect(function()
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= player then
+            local character = target.Character
 
-    if espTimer >= 0.25 then
-        espTimer = 0
-        updateESP()
+            if settings.EnemyESP
+            and target.Team ~= player.Team
+            and character then
+
+                if not highlights[target] then
+                    local highlight = Instance.new("Highlight")
+                    highlight.FillColor = Color3.fromRGB(255, 50, 50)
+                    highlight.OutlineColor = Color3.new(1, 1, 1)
+                    highlight.Parent = character
+                    highlights[target] = highlight
+                end
+            else
+                if highlights[target] then
+                    highlights[target]:Destroy()
+                    highlights[target] = nil
+                end
+            end
+        end
     end
 
-    if not AIM_ENABLED then
-        status.Text = "Target: none"
-        return
-    end
+    if settings.AimAssist or settings.AutoShoot then
+        local target = getNearestEnemy()
 
-    local target = findTarget()
-
-    if not target then
-        status.Text = "Target: none"
-        return
-    end
-
-    local root = getRoot(target)
-    local camera = workspace.CurrentCamera
-
-    if root and camera then
-        local desired = CFrame.lookAt(
-            camera.CFrame.Position,
-            root.Position
-        )
-
-        camera.CFrame = camera.CFrame:Lerp(
-            desired,
-            AIM_SMOOTHNESS
-        )
-
-        status.Text = "Target: " .. target.DisplayName
+        -- Target selection is ready.
+        -- Add your own server-validated weapon firing
+        -- implementation here.
     end
 end)
 
-Players.PlayerRemoving:Connect(function(player)
-    if highlights[player] then
-        highlights[player]:Destroy()
-        highlights[player] = nil
+Players.PlayerRemoving:Connect(function(target)
+    if highlights[target] then
+        highlights[target]:Destroy()
+        highlights[target] = nil
     end
 end)
 
-script.Destroying:Connect(function()
-    for _, highlight in pairs(highlights) do
-        highlight:Destroy()
-    end
-
-    gui:Destroy()
-end)
+print("TEAM ASSIST loaded successfully!")
